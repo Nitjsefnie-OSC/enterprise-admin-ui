@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<!-- 16px icon buttons 8px apart, so that the 24px circles around their centres only touch. Below the table, a 16px button
+     lies diagonally below a large one: the corner of a 24px square would meet it, the circle does not. The audit must find
+     nothing. -->
+<meta name="audit-page-type" content="document">
+<meta name="audit-expect" content="">
+<title>Order lines</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 600px; }
+  th, td { height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+  thead th { font-weight: 500; }
+  .actions { display: flex; align-items: center; gap: 8px; }
+  .tiny { width: 16px; height: 16px; padding: 0; border: 1px solid #64748b; border-radius: 4px; background: #fff; }
+  .photo { position: relative; width: 58px; height: 58px; margin: 16px 0 0; }
+  .show { width: 40px; height: 40px; padding: 0; border: 1px solid #64748b; border-radius: 4px; background: #fff; }
+  .photo .tiny { position: absolute; left: 42px; top: 42px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Order lines</h1>
+  <table>
+    <thead>
+      <tr><th>Product</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Desk lamp</td>
+        <td><div class="actions">
+          <button class="tiny" type="button" aria-label="Move Desk lamp up"></button>
+          <button class="tiny" type="button" aria-label="Move Desk lamp down"></button>
+        </div></td>
+      </tr>
+      <tr>
+        <td>Office chair</td>
+        <td><div class="actions">
+          <button class="tiny" type="button" aria-label="Move Office chair up"></button>
+          <button class="tiny" type="button" aria-label="Move Office chair down"></button>
+        </div></td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="photo">
+    <button class="show" type="button" aria-label="Show the photo of Desk lamp"></button>
+    <button class="tiny" type="button" aria-label="Replace the photo of Desk lamp"></button>
+  </div>
+</main>
+</body>
+</html>

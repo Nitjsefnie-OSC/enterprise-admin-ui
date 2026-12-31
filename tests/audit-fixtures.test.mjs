@@ -355,6 +355,26 @@ test('numeric-align: numbers in padded block links are compared with the edge th
   }
 });
 
+test('target-size: the 24px circle of a small target meets no other target and no circle of another small one', async () => {
+  // Each target is [left, top, width, height] in px.
+  const cases = [
+    ['16px buttons 4px apart', [[0, 0, 16, 16], [20, 0, 16, 16], [40, 0, 16, 16]], 3],
+    ['16px buttons 7px apart', [[0, 0, 16, 16], [23, 0, 16, 16]], 2],
+    ['16px buttons 8px apart', [[0, 0, 16, 16], [24, 0, 16, 16]], 0],
+    ['two low links 6px apart, one above the other', [[0, 0, 100, 17], [0, 23, 100, 17]], 2],
+    ['two low links 4px apart in a row, whose centres are far apart', [[0, 0, 100, 17], [104, 0, 100, 17]], 0],
+    ['a 16px button 3px from a 32px one, which has no circle', [[0, 8, 16, 16], [19, 0, 32, 32]], 1],
+    ['a 16px button 4px from a 32px one', [[0, 8, 16, 16], [20, 0, 32, 32]], 0],
+    ['a 32px button at the corner of the square, outside the circle', [[0, 0, 16, 16], [18, 18, 32, 32]], 0],
+    ['a 32px button at the corner, inside the circle', [[0, 0, 16, 16], [16, 16, 32, 32]], 1],
+  ];
+  for (const [name, boxes, expected] of cases) {
+    const buttons = boxes.map(([left, top, width, height], i) => `<button aria-label="Move row ${i + 1}" style="position:absolute;box-sizing:border-box;padding:0;left:${left}px;top:${top}px;width:${width}px;height:${height}px"></button>`);
+    const result = await auditHtml(`<div style="position:relative;height:100px">${buttons.join('')}</div>`);
+    assert.equal(result.metrics.smallTargets, expected, name);
+  }
+});
+
 test('table-row-height measures rows that hold a record', async () => {
   const table = (rows, columns = 3) => auditHtml(`<table><thead><tr>${'<th>Name</th>'.repeat(columns)}</tr></thead><tbody>${rows}</tbody></table>`, 'list', '<style>table { border-collapse: collapse; width: 600px } td, th { padding: 0 }</style>');
   const tall = (cells) => `<tr>${cells.map((c) => `<td style="height:60px">${c}</td>`).join('')}</tr>`;

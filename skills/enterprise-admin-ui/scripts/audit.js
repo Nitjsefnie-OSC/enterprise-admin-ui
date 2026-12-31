@@ -1198,32 +1198,38 @@
     return box;
   }
 
-  function intersects(a, b) {
-    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-  }
-
   // Links inside running text are exempt from WCAG 2.5.8.
   function isInlineLink(ctx, el) {
     if (el.tagName !== 'A' || ctx.style(el).display !== 'inline') return false;
     return !!el.parentElement && ownText(el.parentElement).length > 0;
   }
 
+  // As WCAG 2.5.8 says it: a 24px circle on the centre of a small target meets no other target, nor the circle of another
+  // small one. Both sizes give half a pixel for rounding.
+  const MIN_TARGET = 23.5;
+
+  function meetsCircle(t, o) {
+    const gap = (centre, low, high) => Math.max(low - centre, centre - high, 0);
+    if (Math.hypot(gap(t.cx, o.box.left, o.box.right), gap(t.cy, o.box.top, o.box.bottom)) < MIN_TARGET / 2) return true;
+    return o.small && Math.hypot(t.cx - o.cx, t.cy - o.cy) < MIN_TARGET;
+  }
+
   function checkTargetSize(ctx) {
     const targets = Array.from(ctx.doc.querySelectorAll(TARGETS))
       .filter((el) => ctx.visible(el) && !el.disabled && !isInlineLink(ctx, el) && !isClippedAway(ctx, el))
-      .map((el) => ({ el, box: targetRect(el) }));
+      .map((el) => {
+        const box = targetRect(el);
+        const w = box.right - box.left;
+        const h = box.bottom - box.top;
+        return { el, box, w, h, cx: box.left + w / 2, cy: box.top + h / 2, small: w < MIN_TARGET || h < MIN_TARGET };
+      });
     let small = 0;
     for (const t of targets) {
-      const w = t.box.right - t.box.left;
-      const h = t.box.bottom - t.box.top;
-      if (w >= 23.5 && h >= 23.5) continue;
-      const cx = (t.box.left + t.box.right) / 2;
-      const cy = (t.box.top + t.box.bottom) / 2;
-      const zone = { left: cx - 12, right: cx + 12, top: cy - 12, bottom: cy + 12 };
-      const crowded = targets.some((o) => o !== t && !o.el.contains(t.el) && !t.el.contains(o.el) && intersects(zone, o.box));
+      if (!t.small) continue;
+      const crowded = targets.some((o) => o !== t && !o.el.contains(t.el) && !t.el.contains(o.el) && meetsCircle(t, o));
       if (!crowded) continue;
       small++;
-      report(ctx, 'target-size', 'error', 'Pointer targets are at least 24×24px, or have 24px of clear space (WCAG 2.5.8)', t.el, Math.round(w) + '×' + Math.round(h) + 'px', '≥24×24px');
+      report(ctx, 'target-size', 'error', 'Pointer targets are at least 24×24px, or have 24px of clear space (WCAG 2.5.8)', t.el, Math.round(t.w) + '×' + Math.round(t.h) + 'px', '≥24×24px');
     }
     ctx.metrics.smallTargets = small;
     measured(ctx, 'target-size', targets.length);

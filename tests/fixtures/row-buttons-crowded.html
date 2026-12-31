@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<!-- 16px icon buttons 4px apart in a table row. The 24px circles around their centres overlap, so a click meant for one can
+     land on the next (WCAG 2.5.8). -->
+<meta name="audit-page-type" content="document">
+<meta name="audit-expect" content="target-size">
+<title>Order lines</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 600px; }
+  th, td { height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+  thead th { font-weight: 500; }
+  .actions { display: flex; align-items: center; gap: 4px; }
+  .tiny { width: 16px; height: 16px; padding: 0; border: 1px solid #64748b; border-radius: 4px; background: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Order lines</h1>
+  <table>
+    <thead>
+      <tr><th>Product</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Desk lamp</td>
+        <td><div class="actions">
+          <button class="tiny" type="button" aria-label="Move Desk lamp up"></button>
+          <button class="tiny" type="button" aria-label="Move Desk lamp down"></button>
+          <button class="tiny" type="button" aria-label="Remove Desk lamp"></button>
+        </div></td>
+      </tr>
+      <tr>
+        <td>Office chair</td>
+        <td><div class="actions">
+          <button class="tiny" type="button" aria-label="Move Office chair up"></button>
+          <button class="tiny" type="button" aria-label="Move Office chair down"></button>
+          <button class="tiny" type="button" aria-label="Remove Office chair"></button>
+        </div></td>
+      </tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

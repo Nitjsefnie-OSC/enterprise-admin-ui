@@ -230,7 +230,7 @@ A rule can be wrong about your page. If so, please [report it](https://github.co
 ! Free slots in a calendar or a booking grid say which slot they are: "Book Tue 11/11/2026, 09:00". Forty buttons that all say "Free" cannot be told apart. Only two or more slots with the same words are checked.
 
 #### target-size
-✗ Buttons, links and fields are at least 24 × 24 px, or have that much clear space around them ([WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)). A smaller one next to another gets the wrong click. Give icon buttons 32 px (`size-8`). Links inside a sentence are left out, and a label counts as part of its field.
+✗ Buttons, links and fields are at least 24 × 24 px, or have that much clear space around them: a 24 px circle on the centre of a smaller one meets no other target, nor the circle of another small one ([WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)). So 16 px buttons need 8 px between them. Closer together, they get the wrong click. Give icon buttons 32 px (`size-8`). Links inside a sentence are left out, and a label counts as part of its field.
 
 #### input-type
 ! A field for an e-mail address has `type="email"`, and one for a phone number `type="tel"`. Then the browser can fill it in, and a phone shows the right keyboard. The rule reads the label, `aria-label`, `autocomplete`, `name` and `id`. "Email subject" and "Email or phone" are left alone.
