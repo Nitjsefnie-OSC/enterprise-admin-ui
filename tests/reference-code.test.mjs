@@ -66,8 +66,9 @@ function useReact() {
     if (!(at in states)) states[at] = initial;
     return [states[at], (value) => { states[at] = typeof value === 'function' ? value(states[at]) : value; }];
   };
+  const useRef = (initial) => useState({ current: initial })[0];
   const show = (element) => { next = 0; const nodes = render(element); effects.splice(0).forEach((effect) => effect()); return nodes; };
-  return { show, react: { useState, useEffect: (effect) => effects.push(effect), Fragment: FRAGMENT } };
+  return { show, react: { useState, useRef, useEffect: (effect) => effects.push(effect), Fragment: FRAGMENT } };
 }
 
 // Rendered elements as HTML. A component of a UI module that has no element of its own becomes a <span>.
@@ -733,23 +734,60 @@ test('PageHeader: two levels of the breadcrumb may have the same name', () => {
   assert.equal(text(all(nodes, (n) => n.type === 'ol')), 'Hà Nội/Hà Nội');
 });
 
-// Renders one of the two form examples; `form` is what useForm() returns.
-function showForm(file, name, form) {
+// One of the two form examples, as a function that renders it; `form` is what useForm() returns.
+function formExample(file, name, form, props) {
   const chain = new Proxy(() => chain, { get: () => chain }); // z.string().min(…)
-  const { react } = useReact();
+  const { show, react } = useReact();
   const example = run(block(file, `export function ${name}`), {
-    react, zod: { z: chain }, '@hookform/resolvers/zod': { zodResolver: () => {} }, 'react-router': { useBlocker: () => ({}) }, sonner: {}, 'lucide-react': ui,
+    react, zod: { z: chain }, '@hookform/resolvers/zod': { zodResolver: () => {} }, 'react-router': { useBlocker: () => ({}) }, sonner: { toast: { success: () => {} } }, 'lucide-react': ui,
     'react-hook-form': { useForm: () => ({ handleSubmit: () => {}, register: (field) => ({ name: field }), ...form }) },
     '@/components/ui/button': { Button: 'Button', buttonVariants: () => '' }, '@/components/ui/alert-dialog': ui, '@/components/ui/input': ui, '@/components/ui/label': ui, '@/components/error-summary': ui,
-    '@/components/ui/form': { ...Object.fromEntries(['Form', 'FormControl', 'FormItem', 'FormLabel', 'FormMessage'].map((part) => [part, part])), FormField: ({ name: field, render: show }) => show({ field: { name: field } }) },
-  });
-  return render(h(example[name], { invoice: 'INV-1043' }));
+  }, { globals: { window: { addEventListener: () => {}, removeEventListener: () => {} } } });
+  return () => show(h(example[name], { invoice: 'INV-1043', ...props }));
 }
+const showForm = (...example) => formExample(...example)();
 const FORMS = [['forms.md', 'CustomerForm'], ['react-shadcn-forms.md', 'InvoiceForm']];
 
 test('InvoiceForm: the e-mail field opens the e-mail keyboard', () => {
   const inputs = all(showForm('react-shadcn-forms.md', 'InvoiceForm', { formState: { errors: {} } }), (n) => n.type === 'Input');
   assert.deepEqual(inputs.map((n) => [n.props.name, n.props.type]), [['customer', 'text'], ['email', 'email'], ['taxCode', 'text']]);
+});
+
+test('InvoiceForm: goes on after a save, once the form is clean, and stays after a failed one', async () => {
+  const calls = [], formState = { errors: {}, isDirty: true };
+  let submit, answer = { ok: false, message: 'No connection' };
+  const show = formExample('react-shadcn-forms.md', 'InvoiceForm', { formState, handleSubmit: (send) => { submit = send; }, setError: () => calls.push('error'), reset: () => calls.push('reset') },
+    { save: async () => answer, onSaved: () => calls.push('leave') });
+  show();
+  await submit({});
+  show();
+  assert.deepEqual(calls.splice(0), ['error'], 'a failed save');
+  formState.isDirty = false; // changed back by hand
+  show();
+  assert.deepEqual(calls, [], 'a clean form that was not saved');
+  formState.isDirty = true;
+  show();
+  answer = { ok: true };
+  await submit({});
+  show();
+  assert.deepEqual(calls.splice(0), ['reset'], 'the guard still sees a changed form, so leaving now would open the dialog');
+  formState.isDirty = false;
+  show();
+  show();
+  assert.deepEqual(calls, ['leave'], 'once');
+});
+
+test('Both form examples: each field names its label and its message, with an icon before the text', () => {
+  for (const [file, name] of FORMS) {
+    for (const message of [undefined, 'Enter an email like name@company.com']) {
+      const nodes = showForm(file, name, { formState: { errors: message ? { email: { message } } : {} } });
+      const [input] = all(nodes, (n) => n.type === 'Input' && n.props.name === 'email');
+      assert.equal(all(nodes, (n) => n.type === 'Label' && n.props.htmlFor === input.props.id).length, 1, `${name}: a label`);
+      assert.deepEqual(['aria-required', 'aria-invalid', 'aria-describedby'].map((a) => input.props[a]), ['true', !!message, message && 'email-error'], name);
+      const [line] = all(nodes, (n) => n.props.id === 'email-error');
+      assert.deepEqual([text([line]), line.children[0]?.type], [message ?? '', message && 'CircleAlert'], name);
+    }
+  }
 });
 
 test('Both form examples: Save keeps its focus while sending and ignores a second press', () => {

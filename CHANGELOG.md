@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- The `InvoiceForm` example builds its fields from `Label` and `Input`, as `CustomerForm` does. `npx shadcn@latest add form` adds no file any more, so the example did not compile (#202).
+- The `InvoiceForm` example has an `onSaved` prop for leaving the page after a save. A navigation in `save`, or right after `reset`, opened the unsaved-changes dialog although the invoice was saved (#210).
 - The source scan reads Angular bindings such as `[src]`, `(click)`, `[(ngModel)]`, `*ngFor` and `#ref` in an inline template (`` template: `…` ``). It skipped every element that had one, so an icon button with `(click)` and no name was not reported (#204).
 - In `audit.js`, a Back link beside the page title no longer hides the filled actions on the same row from `single-primary-action` (#208).
 - `audit.js` 0.10.0: `numeric-align` reads Turkish percentages, with the sign before the number (`%12,5`, `+%3,6`), as numbers (#218).
