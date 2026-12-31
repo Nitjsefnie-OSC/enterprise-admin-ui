@@ -863,7 +863,7 @@
     let misaligned = 0;
     let nonTabular = 0;
     const columns = new Map();
-    const numbers = [];
+    let numbers = [];
     const starts = new Map();
     const measuredRows = rows.slice();
     for (const table of new Set(rows.map((r) => r.table))) {
@@ -893,24 +893,37 @@
         const first = line ? lineText(line) : '';
         const langEl = cell.closest('[lang]');
         if (!isNumericText(first, langEl ? langEl.getAttribute('lang') : null)) return;
-        total++;
         const last = line.boxes.reduce((a, b) => (b.right > a.right ? b : a));
-        const number = { cell, first, column: st, left: Math.min(...line.boxes.map((b) => b.left)), right: last.right };
+        const number = { cell, first, line, totals, column: st, left: Math.min(...line.boxes.map((b) => b.left)), right: last.right };
         number.atCellEdge = last.right >= cellInnerRight(ctx, cell) - 2;
         number.atBoxEdge = endWithIcon(ctx, cell, last.right) >= innerRightAt(ctx, cell, last.node.parentElement) - 2;
         (totals ? st.totals : st.numbers).push(number);
         numbers.push(number);
-        const digits = line.boxes.find((b) => /\d/.test(b.node.nodeValue)) || line.boxes[0];
-        const s = ctx.style(digits.node.parentElement);
-        if (!/tabular-nums/.test(s.fontVariantNumeric) && !/tnum/.test(s.fontFeatureSettings)) {
-          nonTabular++;
-          report(ctx, 'tabular-nums', 'error', tabMsg, cell, s.fontVariantNumeric, 'tabular-nums');
-        }
       });
     }
-    for (const stats of columns.values()) for (const st of stats.values()) st.edge = sharedRightEdge(st.numbers.length ? st.numbers : st.totals);
-    for (const { cell, first, column, right, atCellEdge } of numbers) {
-      if (column.edge === null ? atCellEdge : Math.abs(right - column.edge) <= 2) continue;
+    for (const [table, stats] of columns) {
+      const headers = columnHeaders(table, starts);
+      for (const [i, st] of stats) {
+        const th = headers[i];
+        // A number below a column of text counts its cells, as the people on a day in a shift roster. A right-aligned
+        // header says that the column holds numbers, also when they stand in inputs.
+        st.counts = !st.numbers.length && !(th && (th.innerText || '').trim() && isRightAligned(ctx, th, true));
+        st.edge = sharedRightEdge(st.numbers.length ? st.numbers : st.totals);
+      }
+    }
+    numbers = numbers.filter((n) => !(n.totals && n.column.counts));
+    for (const { cell, line } of numbers) {
+      total++;
+      const digits = line.boxes.find((b) => /\d/.test(b.node.nodeValue)) || line.boxes[0];
+      const s = ctx.style(digits.node.parentElement);
+      if (/tabular-nums/.test(s.fontVariantNumeric) || /tnum/.test(s.fontFeatureSettings)) continue;
+      nonTabular++;
+      report(ctx, 'tabular-nums', 'error', tabMsg, cell, s.fontVariantNumeric, 'tabular-nums');
+    }
+    for (const { cell, first, totals, column, right, atCellEdge } of numbers) {
+      // A plain total below numbers in badges may end at the edge of its own cell.
+      if ((column.edge === null || totals) && atCellEdge) continue;
+      if (column.edge !== null && Math.abs(right - column.edge) <= 2) continue;
       misaligned++;
       report(ctx, 'numeric-align', 'error', msg, cell, 'not right-aligned: ' + first, 'right-aligned');
     }

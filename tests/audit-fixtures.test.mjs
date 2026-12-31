@@ -299,6 +299,35 @@ test('numeric-align: totals are measured, labels, pagers and details across colu
   assert.deepEqual(found(result, 'table-row-height'), [], 'the rows of <tfoot> are no records');
 });
 
+test('numeric-align: a count below a column of text is no total, unless the header is right-aligned', async () => {
+  const result = await auditHtml(`<table>
+    <thead><tr><th>Item</th><th>Shift</th><th class="num">Quantity</th></tr></thead>
+    <tbody>
+      <tr><td>Paper</td><td>Open</td><td class="num"><input aria-label="Quantity of paper" value="40"></td></tr>
+      <tr><td>Ink</td><td>Off</td><td class="num"><input aria-label="Quantity of ink" value="6"></td></tr>
+      <tr><td colspan="2">Subtotal</td><td id="subtotal">46</td></tr>
+    </tbody>
+    <tfoot><tr><td>Count</td><td>1</td><td id="total">46</td></tr></tfoot>
+  </table>`, null, TABLE_CSS);
+  assert.deepEqual(found(result, 'numeric-align'), ['td#subtotal', 'td#total']);
+  assert.deepEqual(found(result, 'tabular-nums'), ['td#subtotal', 'td#total']);
+  assert.deepEqual(result.metrics.numericCells, { total: 2, misaligned: 2, nonTabular: 2 });
+});
+
+test('numeric-align: a total below badges ends with their numbers or at the edge of its cell', async () => {
+  const badge = (text) => `<td class="num"><span style="padding:2px 8px;background:#fee2e2">${text}</span></td>`;
+  const result = await auditHtml(`<table>
+    <thead><tr><th>Customer</th><th class="num">Overdue</th></tr></thead>
+    <tbody><tr><td>Westbrook</td>${badge('93%')}</tr><tr><td>Tidewater</td>${badge('100%')}</tr><tr><td>Hill</td><td id="plain" class="num">95%</td></tr></tbody>
+    <tfoot>
+      <tr><td>Mean</td><td class="num">96%</td></tr>
+      <tr><td>Median</td>${badge('95%')}</tr>
+      <tr><td>Last year</td><td id="last" style="font-variant-numeric:tabular-nums">97%</td></tr>
+    </tfoot>
+  </table>`, null, TABLE_CSS);
+  assert.deepEqual(found(result, 'numeric-align'), ['td#plain', 'td#last']);
+});
+
 test('numeric-align: numbers in padded block links are compared with the edge they share', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {
