@@ -187,7 +187,7 @@ A rule can be wrong about your page. If so, please [report it](https://github.co
 ! At most 6 font sizes and 2 font families, not counting monospace. With more, size no longer tells what matters. Merge sizes that are 1 or 2 px apart. A size that less than 0.5% of the text uses is ignored.
 
 #### text-contrast
-✗ Text has a contrast of at least 4.5:1 with its background, or 3:1 from 24 px (18.66 px bold). Below that, many people cannot read it, above all grey text on grey. Use a darker shade: `slate-600` instead of `slate-400`. Disabled controls are left out. Over a picture or a gradient the colour cannot be known, so that text is not judged: `metrics.contrast.unknown` counts it.
+✗ Text has a contrast of at least 4.5:1 with its background, or 3:1 from 24 px (18.66 px bold). Below that, many people cannot read it, above all grey text on grey. Use a darker shade: `slate-600` instead of `slate-400`. Disabled controls are left out. Text on a box that lies behind it, such as the fill of a progress bar, is compared with that box. Over a picture or a gradient, or partly over such a box, the colour cannot be known, so that text is not judged: `metrics.contrast.unknown` counts it.
 
 #### uppercase-text
 ! Labels, column headers and buttons are in sentence case, not set in capitals by CSS. Capitals are slower to read and look like a template. Remove `uppercase` and `tracking-wide`. Abbreviations that are typed in capitals, such as VAT, are fine.

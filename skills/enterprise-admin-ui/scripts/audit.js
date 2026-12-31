@@ -452,20 +452,135 @@
     return ctx;
   }
 
+  // Properties that make an element paint as one layer, with everything in it.
+  const LAYER_PROPS = ['transform', 'translate', 'scale', 'rotate', 'perspective', 'filter', 'backdropFilter', 'clipPath', 'maskImage'];
+
+  // The layers `el` is painted in, from the page inwards: positioned elements and stacking contexts, each with its z-index.
+  function paintLayers(ctx, el) {
+    const layers = [];
+    for (let n = el; n && n !== ctx.doc.documentElement; n = n.parentElement) {
+      const s = ctx.style(n);
+      const positioned = s.position !== 'static';
+      const ordered = s.zIndex !== 'auto' && (positioned || (n.parentElement && /flex|grid/.test(ctx.style(n.parentElement).display)));
+      const context =
+        ordered || /^(fixed|sticky)$/.test(s.position) || parseFloat(s.opacity) < 1 || s.isolation === 'isolate' || s.mixBlendMode !== 'normal' ||
+        /transform|opacity|filter/.test(s.willChange) || /paint|layout|strict|content/.test(s.contain) || LAYER_PROPS.some((p) => (s[p] || 'none') !== 'none');
+      // Above the innermost layer only stacking contexts count: z-index reaches out of a merely positioned element.
+      if (context || (positioned && !layers.length)) layers.unshift({ el: n, z: ordered ? parseInt(s.zIndex, 10) : 0 });
+    }
+    return layers;
+  }
+
+  const comesBefore = (a, b) => !!(a.compareDocumentPosition(b) & 4);
+
+  // Whether the box of `a` is painted before `b`. Boxes of one layer come in the order of the document.
+  function paintedBefore(ctx, a, b) {
+    const first = paintLayers(ctx, a);
+    const second = paintLayers(ctx, b);
+    let i = 0;
+    while (i < first.length && i < second.length && first[i].el === second[i].el) i++;
+    if (i === first.length && first.length && first[i - 1].el === a) return true;
+    if (i < first.length && i < second.length) return first[i].z === second[i].z ? comesBefore(first[i].el, second[i].el) : first[i].z < second[i].z;
+    if (i < second.length) return second[i].z >= 0;
+    if (i < first.length) return first[i].z < 0;
+    return comesBefore(a, b);
+  }
+
+  // The part of `rect` that is left visible by `from` and its ancestors. `position` is that of the box in it.
+  function clippedRect(ctx, from, position, rect) {
+    let { left, top, right, bottom } = rect;
+    for (let n = from; n && n !== ctx.doc.body && position !== 'fixed'; n = n.parentElement) {
+      const s = ctx.style(n);
+      if (position === 'absolute' && s.position === 'static') continue; // its overflow does not clip what is placed outside it
+      position = s.position;
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const r = n.getBoundingClientRect();
+      if (s.overflowX !== 'visible') [left, right] = [Math.max(left, r.left), Math.min(right, r.right)];
+      if (s.overflowY !== 'visible') [top, bottom] = [Math.max(top, r.top), Math.min(bottom, r.bottom)];
+    }
+    return { left, top, right, bottom };
+  }
+
+  // What `el` paints behind its content: a colour, `null` for something whose colour cannot be read, or nothing.
+  function fillOf(ctx, el) {
+    const s = ctx.style(el);
+    if ((s.backgroundImage && s.backgroundImage !== 'none') || el.matches('img, video, progress, meter')) return { el, color: null };
+    const color = ctx.toRgba(s.backgroundColor);
+    return color.a > 0 ? { el, color } : null;
+  }
+
+  // Bands of 64px down the page, so that a text on a long page is compared with the boxes near it only.
+  function bandsOf({ top, bottom }) {
+    const bands = [];
+    for (let i = Math.floor(top / 64); i <= Math.floor(bottom / 64); i++) bands.push(i);
+    return bands;
+  }
+
+  function fillsByBand(ctx) {
+    if (ctx.fills) return ctx.fills;
+    ctx.fills = new Map();
+    for (const el of ctx.all) {
+      const fill = fillOf(ctx, el);
+      if (!fill) continue;
+      fill.rect = clippedRect(ctx, el.parentElement, ctx.style(el).position, el.getBoundingClientRect());
+      for (const band of bandsOf(fill.rect)) {
+        if (!ctx.fills.has(band)) ctx.fills.set(band, []);
+        ctx.fills.get(band).push(fill);
+      }
+    }
+    return ctx.fills;
+  }
+
+  // The boxes painted between the text of `el` and its ancestors, topmost first: the fill of a progress bar, the thumb behind
+  // the chosen tab. One that covers a part of the text only has no colour to compare with. The middle half of each line
+  // counts, since the box of a line is taller than its letters and can reach into its neighbours.
+  function fillsBehindText(ctx, el) {
+    const lines = [];
+    const range = ctx.doc.createRange();
+    for (const n of el.childNodes) {
+      if (n.nodeType !== 3 || !n.nodeValue.trim()) continue;
+      range.selectNodeContents(n);
+      for (const { left, right, top, bottom, height } of range.getClientRects()) {
+        lines.push(clippedRect(ctx, el, 'static', { left, right, top: top + height / 4, bottom: bottom - height / 4 }));
+      }
+    }
+    const texts = lines.filter((r) => r.right - r.left > 1 && r.bottom - r.top > 1);
+    const covers = (f, r) => f.left <= r.left + 1 && f.right >= r.right - 1 && f.top <= r.top + 1 && f.bottom >= r.bottom - 1;
+    const meets = (f, r) => f.left < r.right - 1 && f.right > r.left + 1 && f.top < r.bottom - 1 && f.bottom > r.top + 1;
+    const near = new Set(texts.flatMap((r) => bandsOf(r)).flatMap((band) => fillsByBand(ctx).get(band) || []));
+    return Array.from(near)
+      .filter((f) => texts.some((r) => meets(f.rect, r)) && !f.el.contains(el) && paintedBefore(ctx, f.el, el))
+      .map((f) => {
+        if (!f.color || !texts.every((r) => covers(f.rect, r))) return { el: f.el, color: null };
+        let a = f.color.a;
+        for (let n = f.el; n && !n.contains(el); n = n.parentElement) a *= parseFloat(ctx.style(n).opacity);
+        return { el: f.el, color: { ...f.color, a } };
+      })
+      .sort((a, b) => (paintedBefore(ctx, a.el, b.el) ? 1 : -1));
+  }
+
   // Composited background behind `el`. Walks up to the first opaque background; returns null only when a
   // background image or gradient is met before that, because then the colour behind the text is unknowable.
-  function effectiveBackground(ctx, el) {
+  // `between` are boxes that are no ancestors of `el` and lie behind it, topmost first.
+  function effectiveBackground(ctx, el, between = []) {
+    const behind = [];
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const fill = fillOf(ctx, n);
+      if (fill) behind.push(fill);
+    }
+    for (const box of between) {
+      const i = behind.findIndex((b) => paintedBefore(ctx, b.el, box.el));
+      behind.splice(i < 0 ? behind.length : i, 0, box);
+    }
     const layers = [];
     let color = null;
-    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
-      const s = ctx.style(n);
-      if (s.backgroundImage && s.backgroundImage !== 'none') return null;
-      const bg = ctx.toRgba(s.backgroundColor);
+    for (const { color: bg } of behind) {
+      if (!bg) return null;
       if (bg.a >= 0.999) {
         color = { r: bg.r, g: bg.g, b: bg.b, a: 1 };
         break;
       }
-      if (bg.a > 0) layers.push(bg);
+      layers.push(bg);
     }
     color = color || ctx.canvas();
     for (let i = layers.length - 1; i >= 0; i--) color = blend(layers[i], color);
@@ -1243,7 +1358,7 @@
       for (let n = el; n && n.nodeType === 1; n = n.parentElement) opacity *= parseFloat(ctx.style(n).opacity);
       const base = ctx.toRgba(s.color);
       const fg = { r: base.r, g: base.g, b: base.b, a: base.a * opacity };
-      const bg = effectiveBackground(ctx, el);
+      const bg = effectiveBackground(ctx, el, fillsBehindText(ctx, el));
       if (!bg) {
         unknown++;
         continue;

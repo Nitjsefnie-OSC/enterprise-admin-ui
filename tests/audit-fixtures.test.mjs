@@ -373,6 +373,40 @@ test('text-contrast on a page without a background uses the colour the browser p
   assert.deepEqual(found(await text('light'), 'text-contrast'), ['p#light']);
 });
 
+test('text-contrast compares text with the box behind it, whichever element that is', async () => {
+  const box = (style, content = '') => `<div style="${style}">${content}</div>`;
+  const text = (style) => `<p id="text" style="margin:0;${style}">340 of 340 rows imported</p>`;
+  const track = (content, style = '') => box(`position:relative;height:20px;width:400px;background:#e2e8f0;${style}`, content);
+  const blue = 'height:20px;background:#1d4ed8;';
+  const cover = 'position:absolute;inset:0;';
+  const [white, dark] = ['color:#fff;', 'color:#0f172a;'];
+  const cases = [
+    // [name, HTML, what is expected of the text]
+    ['white text on a full bar', track(box(cover + blue) + text(cover + white)), 'pass'],
+    ['dark text on a full bar', track(box(cover + blue) + text(cover + dark)), 'fail'],
+    ['a fill in the flow under positioned text', track(box(blue) + text(cover + dark)), 'fail'],
+    ['a fill behind the text by z-index', track(text(dark) + box(cover + blue + 'z-index:-1'), 'z-index:0'), 'fail'],
+    ['a fill below the background of the track', track(text(dark) + box(cover + blue + 'z-index:-1')), 'pass'],
+    ['a layer above the text', track(text(cover + dark) + box(cover + blue)), 'pass'],
+    ['a layer above text in the flow', track(box(cover + blue) + text(dark)), 'pass'],
+    ['z-index inside a stacking context stays there', track(box('position:relative;z-index:1', box(cover + blue + 'z-index:9')) + text(cover + dark + 'z-index:2')), 'fail'],
+    ['a fill that reaches a part of the text', track(box(cover + blue + 'width:80px') + text(cover + white)), 'unknown'],
+    ['a fill that ends before the text', track(box(cover + blue + 'width:80px') + text(cover + 'left:100px;' + dark)), 'pass'],
+    ['a fill moved out of a track that hides it', track(box(cover + blue + 'transform:translateX(-100%)') + text(cover + dark), 'overflow:hidden'), 'pass'],
+    ['a fill with a gradient', track(box(cover + 'background:linear-gradient(#1d4ed8, #1e40af)') + text(cover + white)), 'unknown'],
+    ['a fill you can see through', track(box(cover + blue + 'opacity:.1') + text(cover + dark)), 'pass'],
+    ['text with a background of its own', track(box(cover + blue) + text(cover + dark + 'background:#fff')), 'pass'],
+    ['a fill and text in one grid cell', track(box('grid-area:1/1;' + blue) + text('grid-area:1/1;' + dark), 'display:grid'), 'fail'],
+    ['a line whose box reaches into the block above', box(blue) + text(dark + 'line-height:10px'), 'pass'],
+    ['two fills, the upper one counts', track(box(cover + 'background:#fff') + box(cover + blue) + text(cover + dark)), 'fail'],
+  ];
+  for (const [name, html, expected] of cases) {
+    const result = await auditHtml(html);
+    const got = result.metrics.contrast.unknown ? 'unknown' : found(result, 'text-contrast').length ? 'fail' : 'pass';
+    assert.equal(got, expected, name);
+  }
+});
+
 test('single-primary-action looks past a Back link to the actions beside the title', async () => {
   const title = '<div class="title"><a href="/">Volver</a><h1>Order</h1></div>';
   const buttons = '<div><button>Approve</button><button>Save</button></div>';

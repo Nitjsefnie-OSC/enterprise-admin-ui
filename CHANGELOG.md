@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - The source scan reads Angular bindings such as `[src]`, `(click)`, `[(ngModel)]`, `*ngFor` and `#ref` in an inline template (`` template: `…` ``). It skipped every element that had one, so an icon button with `(click)` and no name was not reported (#204).
 - In `audit.js`, a Back link beside the page title no longer hides the filled actions on the same row from `single-primary-action` (#208).
+- `audit.js` 0.10.0: `text-contrast` compares text on a progress bar with the fill behind it, not with the track. It finds every box that is painted behind a text without containing it, such as the thumb behind the chosen tab. Dark text on a dark fill can lose points now, white text on it no longer does, and text that lies partly on such a box counts as unknown (#155).
 - `audit.js` 0.10.0: `numeric-align` reads Turkish percentages, with the sign before the number (`%12,5`, `+%3,6`), as numbers (#218).
 - `audit.js` 0.10.0: `numeric-align` finds the column of a cell from `rowspan` and `colspan`. Numbers next to a merged group cell are no longer compared with the header of another column, and in a header with two rows, Net and Tax under Amount are checked (#151).
 - `audit.js` 0.10.0: `numeric-align` and `tabular-nums` measure the amounts of totals rows too, in `<tfoot>` and in rows with a `colspan`, so a page with a misaligned total can lose points. A count below a column of text is left out (#152).
