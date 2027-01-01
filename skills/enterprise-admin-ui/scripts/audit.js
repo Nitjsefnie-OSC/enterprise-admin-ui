@@ -1843,7 +1843,7 @@
     const place = selector + ' (' + width + '×' + height + 'px)';
     return url === undefined
       ? 'Nothing in ' + place + ' could be read, as in a closed shadow root, so the score leaves it out: check it by eye'
-      : 'The iframe ' + place + ' shows ' + url + ', which the score leaves out: audit that address too';
+      : 'The iframe ' + place + ' shows ' + url + ', which the score leaves out: ' + (/^(?:https?|file):/.test(url) ? 'audit that address too' : 'check it by eye');
   }
 
   // The address an iframe shows now, or the one it was given when it belongs to another site.
